@@ -44,8 +44,8 @@
 // decides whether the crossings exist and ZC2 jumps by several microseconds.
 // With Params::fixedLength > 0 steps 6-8 are skipped and the integral ends at
 // t10 + fixedLength, the same length for all events and pads. The length has to
-// cover the pulses: 10 us suits the ACTAF pulses near the nominal drift voltage,
-// lower voltages give longer pulses and need more.
+// cover the pulses: 12 us suits the ACTAF pulses near the nominal drift voltage
+// (checked with alpha-source events); lower voltages give longer pulses and need more.
 //
 // ----- History of the end point (please read before changing it again) -----
 //
@@ -66,6 +66,8 @@
 //     pads integrate different lengths and the linearity does not improve.
 //   - averaging groups of events before searching ZC2: removes the jumps caused by
 //     noise, not those caused by the amplitude; impossible for physics events.
+//   - 10 us or less: enough for the test pulses, but cuts the tail of the longer
+//     alpha pulses and widens their charge distribution.
 //   - long fixed length (about 20 us): also linear, but includes the next pulse
 //     when it follows within that time.
 // Known limits of the fixed length: pulses closer than fixedLength are not
@@ -117,7 +119,7 @@ namespace R3BActafChargeZC2
         }
 
         // FADC values with a fixed integration length (us), for single events.
-        static Params FADCFixedLength(double length = 10.)
+        static Params FADCFixedLength(double length = 12.)
         {
             Params p = FADC();
             p.fixedLength = length;

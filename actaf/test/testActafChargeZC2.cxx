@@ -207,7 +207,7 @@ namespace
         EXPECT_EQ(Charge(t, v, p).error, 5);
 
         const Params f = Params::FADCFixedLength();
-        EXPECT_DOUBLE_EQ(f.fixedLength, 10.);
+        EXPECT_DOUBLE_EQ(f.fixedLength, 12.);
         EXPECT_EQ(f.sgWindow, 25);
     }
 
