@@ -15,7 +15,8 @@ if(GTEST_FOUND)
     add_executable(
         ActafUnitTests
         testActafContainerPar.cxx
-        testActafChargeZC2.cxx)
+        testActafChargeZC2.cxx
+        testActafChargeGeneral.cxx)
     target_link_libraries(ActafUnitTests PRIVATE GTest::gtest_main GTest::gmock_main
                                                    R3BActaf)
     gtest_discover_tests(ActafUnitTests DISCOVERY_TIMEOUT "50")
