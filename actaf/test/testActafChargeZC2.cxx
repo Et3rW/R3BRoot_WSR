@@ -182,6 +182,35 @@ namespace
         EXPECT_DOUBLE_EQ(f.gap, 1.0);
     }
 
+    TEST(testActafChargeZC2, FixedLength)
+    {
+        std::vector<double> t, v;
+        MakePulse(ShapeZC2, t, v);
+        const Result z = Charge(t, v);
+        Params p;
+        p.fixedLength = 10.;
+        const Result r = Charge(t, v, p);
+        ASSERT_TRUE(r.ok) << "error " << r.error;
+        EXPECT_EQ(r.kind, EndKind::kFixedLength);
+        EXPECT_EQ(r.rise, z.rise); // only the end point changes
+        EXPECT_DOUBLE_EQ(r.t10, z.t10);
+        EXPECT_DOUBLE_EQ(r.tEnd, r.t10 + 10.);
+        EXPECT_EQ(r.iEnd, 1330);
+        EXPECT_NEAR(r.charge / 1.1311414671279048e-08, 1., 1e-9);
+        EXPECT_NEAR(r.chargeSigned / 8.050623227616083e-09, 1., 1e-9);
+
+        // ending at the ZC2 time gives the ZC2 charge
+        p.fixedLength = z.tEnd - z.t10;
+        EXPECT_NEAR(Charge(t, v, p).charge / z.charge, 1., 1e-9);
+
+        p.fixedLength = 100.; // longer than the record
+        EXPECT_EQ(Charge(t, v, p).error, 5);
+
+        const Params f = Params::FADCFixedLength();
+        EXPECT_DOUBLE_EQ(f.fixedLength, 10.);
+        EXPECT_EQ(f.sgWindow, 25);
+    }
+
     TEST(testActafChargeZC2, BadInput)
     {
         std::vector<double> t, v;

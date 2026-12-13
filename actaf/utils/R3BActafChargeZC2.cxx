@@ -435,6 +435,11 @@ namespace R3BActafChargeZC2
             x.push_back(tEnd);
             y.push_back(0.);
         }
+        else if (kind == EndKind::kFixedLength)
+        {
+            x.push_back(tEnd);
+            y.push_back(s[iEnd] + (s[iEnd + 1] - s[iEnd]) * (tEnd - t[iEnd]) / (t[iEnd + 1] - t[iEnd]));
+        }
         double qAbs = 0., qSigned = 0.;
         for (std::size_t k = 0; k + 1 < x.size(); ++k)
         {
@@ -490,7 +495,19 @@ namespace R3BActafChargeZC2
             r.error = 3;
             return r;
         }
-        if (!FindEndPoint(t, s, r.peak, r.t10, p, r.kind, r.tEnd, r.iEnd, r.nZeroCrossings))
+        if (p.fixedLength > 0.)
+        {
+            r.tEnd = r.t10 + p.fixedLength;
+            // last sample before tEnd; the piece up to tEnd is interpolated
+            r.iEnd = static_cast<int>(std::lower_bound(t.begin(), t.end(), r.tEnd) - t.begin()) - 1;
+            if (r.iEnd + 1 >= n || r.iEnd < r.rise)
+            {
+                r.error = 5;
+                return r;
+            }
+            r.kind = EndKind::kFixedLength;
+        }
+        else if (!FindEndPoint(t, s, r.peak, r.t10, p, r.kind, r.tEnd, r.iEnd, r.nZeroCrossings))
         {
             r.error = 4;
             return r;

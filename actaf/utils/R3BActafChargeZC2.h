@@ -40,6 +40,13 @@
 //   9. trapezoidal integral of |V| from the rise sample to the end point;
 //      (t_ZC2, 0) is appended only when the end point is a true ZC2
 //
+// Single noisy events: if the undershoot only just reaches zero, the noise
+// decides whether the crossings exist and ZC2 jumps by several microseconds.
+// With Params::fixedLength > 0 steps 6-8 are skipped and the integral ends at
+// t10 + fixedLength, the same length for all events and pads. The length has to
+// cover the pulses: 10 us suits the ACTAF pulses near the nominal drift voltage,
+// lower voltages give longer pulses and need more.
+//
 // Units: t and the time parameters (gap, windowLength) in the same unit
 // (default: microseconds); timeToSeconds converts that unit to seconds.
 // With V in volts and R in ohms the charge is in coulombs. For gain
@@ -68,6 +75,7 @@ namespace R3BActafChargeZC2
         double zc1Factor = 7.0;     // ZC1 must be before t_peak + zc1Factor * (t_peak - t10)
         double R = 50.0;            // ohm
         double timeToSeconds = 1e-6; // time unit -> seconds
+        double fixedLength = -1.;    // > 0: integrate from t10 to t10 + fixedLength instead of to ZC2
 
         // Values for the oscilloscope bench data (24 ns, 2000 samples, 48 us).
         static Params Oscilloscope() { return Params{}; }
@@ -82,19 +90,29 @@ namespace R3BActafChargeZC2
             p.sgWindow = 25;
             return p;
         }
+
+        // FADC values with a fixed integration length (us), for single events.
+        static Params FADCFixedLength(double length = 10.)
+        {
+            Params p = FADC();
+            p.fixedLength = length;
+            return p;
+        }
     };
 
     enum class EndKind
     {
         kNone,
         kZC2,
-        kSecondMinimum
+        kSecondMinimum,
+        kFixedLength
     };
 
     struct Result
     {
         bool ok = false;
-        int error = 0; // 0 ok, 1 bad input, 2 baseline windows < 2 points, 3 no t10, 4 no end point
+        int error = 0; // 0 ok, 1 bad input, 2 baseline windows < 2 points, 3 no t10, 4 no end point,
+                       // 5 record ends before t10 + fixedLength
         double coarseBaseline = 0.;
         int coarseT10Index = -1;
         double slope = 0.;     // linear baseline a*t + b
