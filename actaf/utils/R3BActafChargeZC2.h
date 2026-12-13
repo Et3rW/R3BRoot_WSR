@@ -47,6 +47,31 @@
 // cover the pulses: 10 us suits the ACTAF pulses near the nominal drift voltage,
 // lower voltages give longer pulses and need more.
 //
+// ----- History of the end point (please read before changing it again) -----
+//
+// Original definition, still the default (fixedLength <= 0):
+//     Q = (1/R) * integral_{t10}^{ZC2} |V| dt,  2nd prominent minimum as fallback.
+//     Made for bench data, where 100 traces are averaged first and the noise is
+//     negligible. Keep it to reproduce the bench gain-matching factors.
+// Current definition for single FADC events (fixedLength > 0):
+//     Q = (1/R) * integral_{t10}^{t10 + fixedLength} |V| dt
+//
+// Tried for single events and rejected:
+//   - 3rd or 4th zero crossing: missing in many traces; what is found is mostly
+//     noise, so the end point is even less stable than ZC2.
+//   - end where the pulse falls below a fraction (5-50 %) of the peak: stable, but
+//     only the main lobe is left and the linearity gets worse; with 30 % or more
+//     the charge also depends on the pulse length.
+//   - ZC2 of the average trace of each pad, then fixed for that pad: stable, but
+//     pads integrate different lengths and the linearity does not improve.
+//   - averaging groups of events before searching ZC2: removes the jumps caused by
+//     noise, not those caused by the amplitude; impossible for physics events.
+//   - long fixed length (about 20 us): also linear, but includes the next pulse
+//     when it follows within that time.
+// Known limits of the fixed length: pulses closer than fixedLength are not
+// separated, long pulses at low drift voltage are cut, and |V| adds a positive
+// bias from the noise for very small pulses.
+//
 // Units: t and the time parameters (gap, windowLength) in the same unit
 // (default: microseconds); timeToSeconds converts that unit to seconds.
 // With V in volts and R in ohms the charge is in coulombs. For gain

@@ -495,7 +495,7 @@ namespace R3BActafChargeZC2
             r.error = 3;
             return r;
         }
-        if (p.fixedLength > 0.)
+        if (p.fixedLength > 0.) // current definition for single FADC events, see "History" in the header
         {
             r.tEnd = r.t10 + p.fixedLength;
             // last sample before tEnd; the piece up to tEnd is interpolated
@@ -507,6 +507,7 @@ namespace R3BActafChargeZC2
             }
             r.kind = EndKind::kFixedLength;
         }
+        // original definition: ZC2, or the 2nd prominent minimum (bench data, averaged traces)
         else if (!FindEndPoint(t, s, r.peak, r.t10, p, r.kind, r.tEnd, r.iEnd, r.nZeroCrossings))
         {
             r.error = 4;
