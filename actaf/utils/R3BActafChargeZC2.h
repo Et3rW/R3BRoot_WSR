@@ -16,14 +16,18 @@
 // -----          Created 10/12/26 by S. Wang                          -----
 // -------------------------------------------------------------------------
 //
-// Pulse charge as used for the ACTAF preamplifier gain matching:
+// ACTAF pulse charge with a fixed integration length:
 //
 //   Q = (1/R) * integral of |V(t)| dt,  from t10 (10 % of the peak, on the
-//   rising edge) to ZC2 (second zero crossing after the peak),
+//   rising edge) to t10 + 12 us, the same length for all events and pads.
 //
-// after two baseline corrections and Savitzky-Golay smoothing.
+// The default values of Params are for ACTAF FADC traces (51.44 ns per sample,
+// 2500 samples). The file keeps the name of its first version, which ended at ZC2.
 // Steps (each one is a separate function, so that it can be tested alone):
 //
+//   0. polarity: the trace is multiplied by Params::polarity. Only positive pulses are
+//      searched, so traces with negative pulses need polarity = -1. The caller has to
+//      set it for each pad and kind of run.
 //   1. coarse baseline: mean of the first nPre samples, subtracted
 //   2. coarse t10: walk back from the 90 % point until below 10 % of the peak
 //   3. linear baseline a*t + b, fitted on two windows:
@@ -32,28 +36,21 @@
 //   4. Savitzky-Golay smoothing (same result as scipy savgol_filter, mode='interp')
 //   5. refined t10: from the peak go back to the first sign change, then
 //      interpolate the 10 % crossing; integration starts at the right sample
-//   6. prominent extrema after the peak (same as scipy find_peaks with
-//      prominence = promFrac * peak), for maxima and for minima
-//   7. zero crossings: first sign change between consecutive extrema
-//   8. end point: ZC2 if ZC1 lies in [t_peak, t_peak + zc1Factor*(t_peak - t10)]
-//      and there are >= 2 crossings; otherwise the 2nd prominent minimum
-//   9. trapezoidal integral of |V| from the rise sample to the end point;
-//      (t_ZC2, 0) is appended only when the end point is a true ZC2
+//   6. trapezoidal integral of |V| from the rise sample to t10 + fixedLength
+//      (the last piece is interpolated)
 //
-// Single noisy events: if the undershoot only just reaches zero, the noise
-// decides whether the crossings exist and ZC2 jumps by several microseconds.
-// With Params::fixedLength > 0 steps 6-8 are skipped and the integral ends at
-// t10 + fixedLength, the same length for all events and pads. The length has to
-// cover the pulses: 12 us suits the ACTAF pulses near the nominal drift voltage
-// (checked with alpha-source events); lower voltages give longer pulses and need more.
+// 12 us suits the ACTAF pulses near the nominal drift voltage (checked with
+// alpha-source events); lower voltages give longer pulses and need more.
 //
 // ----- History of the end point (please read before changing it again) -----
 //
-// Original definition, still the default (fixedLength <= 0):
-//     Q = (1/R) * integral_{t10}^{ZC2} |V| dt,  2nd prominent minimum as fallback.
-//     Made for bench data, where 100 traces are averaged first and the noise is
-//     negligible. Keep it to reproduce the bench gain-matching factors.
-// Current definition for single FADC events (fixedLength > 0):
+// Original definition (no longer used; its code is kept below and in the .cxx, commented out):
+//     Q = (1/R) * integral_{t10}^{ZC2} |V| dt,  ZC2 = second zero crossing after the peak,
+//     2nd prominent minimum as fallback.
+//     Made for bench data, where 100 traces are averaged first and the noise is negligible.
+//     In single events the undershoot often only just reaches zero: the noise decides whether
+//     the crossings exist, and ZC2 jumps by several microseconds.
+// Current definition:
 //     Q = (1/R) * integral_{t10}^{t10 + fixedLength} |V| dt
 //
 // Tried for single events and rejected:
@@ -66,6 +63,9 @@
 //     pads integrate different lengths and the linearity does not improve.
 //   - averaging groups of events before searching ZC2: removes the jumps caused by
 //     noise, not those caused by the amplitude; impossible for physics events.
+//   - ZC2 only if it lies in the first valley, otherwise the valley minimum: good for test
+//     pulses, but alpha pulses have no such valley. Small dips made by the noise are taken
+//     for it and the integral stops too early, mainly for long pulses (low drift voltage).
 //   - 10 us or less: enough for the test pulses, but cuts the tail of the longer
 //     alpha pulses and widens their charge distribution.
 //   - long fixed length (about 20 us): also linear, but includes the next pulse
@@ -92,37 +92,34 @@ namespace R3BActafChargeZC2
 {
     struct Params
     {
-        int nPre = 100;             // samples used for the coarse baseline
+        int nPre = 47;              // samples used for the coarse baseline (2.4 us)
         double gap = 1.0;           // time between window 1 and the coarse t10
         double windowFrac = 0.15;   // baseline window length as a fraction of the record
-        double windowLength = -1.;  // baseline window length in time units; > 0 overrides windowFrac
-        int sgWindow = 51;          // Savitzky-Golay window (odd); <= 1 means no smoothing
+        double windowLength = 7.2;  // baseline window length in time units; > 0 overrides windowFrac
+        int sgWindow = 25;          // Savitzky-Golay window (odd, 1.29 us); <= 1 means no smoothing
         int sgOrder = 3;            // Savitzky-Golay polynomial order
-        double promFrac = 0.01;     // minimum prominence of the extrema, fraction of the peak
-        double zc1Factor = 7.0;     // ZC1 must be before t_peak + zc1Factor * (t_peak - t10)
+        // double promFrac = 0.01;     // (ZC2) minimum prominence of the extrema, fraction of the peak
+        // double zc1Factor = 7.0;     // (ZC2) ZC1 must be before t_peak + zc1Factor * (t_peak - t10)
         double R = 50.0;            // ohm
         double timeToSeconds = 1e-6; // time unit -> seconds
-        double fixedLength = -1.;    // > 0: integrate from t10 to t10 + fixedLength instead of to ZC2
+        double fixedLength = 12.;    // integrate from t10 to t10 + fixedLength
+        double polarity = 1.;        // -1 for negative pulses
 
-        // Values for the oscilloscope bench data (24 ns, 2000 samples, 48 us).
-        static Params Oscilloscope() { return Params{}; }
-
-        // Same time scales converted to the ACTAF FADC (51.44 ns per bin, 2500 bins):
-        // 2.4 us coarse baseline, 1 us gap, 7.2 us windows, 25-bin (1.29 us) smoothing.
-        static Params FADC()
+        // Default values (ACTAF FADC) with the polarity of the pad.
+        static Params FADC(double padPolarity = 1.)
         {
             Params p;
-            p.nPre = 47;
-            p.windowLength = 7.2;
-            p.sgWindow = 25;
+            p.polarity = padPolarity;
             return p;
         }
 
-        // FADC values with a fixed integration length (us), for single events.
-        static Params FADCFixedLength(double length = 12.)
+        // Same method with the sampling of the oscilloscope bench data (24 ns, 2000 samples, 48 us).
+        static Params Oscilloscope()
         {
-            Params p = FADC();
-            p.fixedLength = length;
+            Params p;
+            p.nPre = 100;
+            p.windowLength = -1.;
+            p.sgWindow = 51;
             return p;
         }
     };
@@ -130,15 +127,15 @@ namespace R3BActafChargeZC2
     enum class EndKind
     {
         kNone,
-        kZC2,
-        kSecondMinimum,
+        // kZC2,           // (ZC2)
+        // kSecondMinimum, // (ZC2)
         kFixedLength
     };
 
     struct Result
     {
         bool ok = false;
-        int error = 0; // 0 ok, 1 bad input, 2 baseline windows < 2 points, 3 no t10, 4 no end point,
+        int error = 0; // 0 ok, 1 bad input, 2 baseline windows < 2 points, 3 no t10, 4 not used (was: no ZC2),
                        // 5 record ends before t10 + fixedLength
         double coarseBaseline = 0.;
         int coarseT10Index = -1;
@@ -152,7 +149,7 @@ namespace R3BActafChargeZC2
         EndKind kind = EndKind::kNone;
         double tEnd = 0.;
         int iEnd = -1;         // last sample of the integration
-        int nZeroCrossings = 0;
+        // int nZeroCrossings = 0; // (ZC2)
         double charge = 0.;       // (1/R) * integral of |V|
         double chargeSigned = 0.; // (1/R) * integral of V, same limits
     };
@@ -169,19 +166,20 @@ namespace R3BActafChargeZC2
                               int& n);
     std::vector<double> SavitzkyGolay(const std::vector<double>& v, int window, int order);
     bool FindT10(const std::vector<double>& t, const std::vector<double>& s, int peak, double& t10, int& rise);
-    std::vector<int> FindProminentPeaks(const std::vector<double>& x, double minProminence);
-    std::vector<std::pair<double, int>> ZeroCrossings(const std::vector<double>& t,
-                                                      const std::vector<double>& s,
-                                                      const std::vector<int>& extrema);
-    bool FindEndPoint(const std::vector<double>& t,
-                      const std::vector<double>& s,
-                      int peak,
-                      double t10,
-                      const Params& p,
-                      EndKind& kind,
-                      double& tEnd,
-                      int& iEnd,
-                      int& nZeroCrossings);
+    // Used only by the original end point (ZC2), see "History":
+    // std::vector<int> FindProminentPeaks(const std::vector<double>& x, double minProminence);
+    // std::vector<std::pair<double, int>> ZeroCrossings(const std::vector<double>& t,
+    //                                                   const std::vector<double>& s,
+    //                                                   const std::vector<int>& extrema);
+    // bool FindEndPoint(const std::vector<double>& t,
+    //                   const std::vector<double>& s,
+    //                   int peak,
+    //                   double t10,
+    //                   const Params& p,
+    //                   EndKind& kind,
+    //                   double& tEnd,
+    //                   int& iEnd,
+    //                   int& nZeroCrossings);
     std::pair<double, double> Integrate(const std::vector<double>& t,
                                         const std::vector<double>& s,
                                         int rise,

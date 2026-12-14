@@ -15,7 +15,7 @@
 
 #include <algorithm>
 #include <cmath>
-#include <set>
+// #include <set> // (ZC2)
 
 namespace R3BActafChargeZC2
 {
@@ -290,136 +290,139 @@ namespace R3BActafChargeZC2
         return false;
     }
 
+    // ----- original end point (ZC2), no longer used: steps 6-8 of the first version -----
+    // Kept for reference; the reasons for the change are in the header ("History of the end point").
+    //
+    // // ---------------------------------------------------------------- step 6
+    // std::vector<int> FindProminentPeaks(const std::vector<double>& x, double minProminence)
+    // {
+    //     // local maxima as scipy.signal._peak_finding_utils._local_maxima_1d
+    //     std::vector<int> peaks;
+    //     const int n = static_cast<int>(x.size());
+    //     int i = 1;
+    //     const int iMax = n - 1;
+    //     while (i < iMax)
+    //     {
+    //         if (x[i - 1] < x[i])
+    //         {
+    //             int ahead = i + 1;
+    //             while (ahead < iMax && x[ahead] == x[i])
+    //             {
+    //                 ++ahead;
+    //             }
+    //             if (x[ahead] < x[i])
+    //             {
+    //                 peaks.push_back((i + ahead - 1) / 2); // middle of a plateau
+    //                 i = ahead;
+    //             }
+    //         }
+    //         ++i;
+    //     }
+    //     // prominences as scipy.signal.peak_prominences (wlen = None)
+    //     std::vector<int> out;
+    //     for (const int pk : peaks)
+    //     {
+    //         double leftMin = x[pk];
+    //         for (int j = pk; j >= 0 && x[j] <= x[pk]; --j)
+    //         {
+    //             leftMin = std::min(leftMin, x[j]);
+    //         }
+    //         double rightMin = x[pk];
+    //         for (int j = pk; j < n && x[j] <= x[pk]; ++j)
+    //         {
+    //             rightMin = std::min(rightMin, x[j]);
+    //         }
+    //         if (x[pk] - std::max(leftMin, rightMin) >= minProminence)
+    //         {
+    //             out.push_back(pk);
+    //         }
+    //     }
+    //     return out;
+    // }
+    //
+    // // ---------------------------------------------------------------- step 7
+    // std::vector<std::pair<double, int>> ZeroCrossings(const std::vector<double>& t,
+    //                                                   const std::vector<double>& s,
+    //                                                   const std::vector<int>& extrema)
+    // {
+    //     std::vector<std::pair<double, int>> out;
+    //     for (std::size_t k = 0; k + 1 < extrema.size(); ++k)
+    //     {
+    //         for (int i = extrema[k]; i < extrema[k + 1]; ++i)
+    //         {
+    //             if (s[i] * s[i + 1] < 0.)
+    //             {
+    //                 out.emplace_back(Interpolate(t, s, i, 0.), i);
+    //                 break; // only the first crossing between two extrema
+    //             }
+    //         }
+    //     }
+    //     return out;
+    // }
+    //
+    // // ---------------------------------------------------------------- step 8
+    // bool FindEndPoint(const std::vector<double>& t,
+    //                   const std::vector<double>& s,
+    //                   int peak,
+    //                   double t10,
+    //                   const Params& p,
+    //                   EndKind& kind,
+    //                   double& tEnd,
+    //                   int& iEnd,
+    //                   int& nZeroCrossings)
+    // {
+    //     kind = EndKind::kNone;
+    //     nZeroCrossings = 0;
+    //     const double prom = p.promFrac * s[peak];
+    //     std::vector<double> tail(s.begin() + peak, s.end());
+    //     std::vector<double> negTail(tail.size());
+    //     std::transform(tail.begin(), tail.end(), negTail.begin(), [](double x) { return -x; });
+    //
+    //     std::vector<int> maxima = FindProminentPeaks(tail, prom);
+    //     std::vector<int> minima = FindProminentPeaks(negTail, prom);
+    //     std::set<int> ext{ peak };
+    //     for (int& i : maxima)
+    //     {
+    //         i += peak;
+    //         ext.insert(i);
+    //     }
+    //     for (int& i : minima)
+    //     {
+    //         i += peak;
+    //         ext.insert(i);
+    //     }
+    //     const std::vector<int> extrema(ext.begin(), ext.end());
+    //     const auto zcs = ZeroCrossings(t, s, extrema);
+    //     nZeroCrossings = static_cast<int>(zcs.size());
+    //
+    //     const double tp = t[peak];
+    //     const bool zc1Ok = !zcs.empty() && tp <= zcs[0].first && zcs[0].first <= tp + p.zc1Factor * (tp - t10);
+    //     if (zc1Ok && zcs.size() >= 2)
+    //     {
+    //         kind = EndKind::kZC2;
+    //         tEnd = zcs[1].first;
+    //         iEnd = zcs[1].second;
+    //         return true;
+    //     }
+    //     std::vector<int> later;
+    //     for (const int i : minima)
+    //     {
+    //         if (t[i] > tp)
+    //         {
+    //             later.push_back(i);
+    //         }
+    //     }
+    //     if (later.size() >= 2)
+    //     {
+    //         kind = EndKind::kSecondMinimum;
+    //         tEnd = t[later[1]];
+    //         iEnd = later[1];
+    //         return true;
+    //     }
+    //     return false;
+    // }
+
     // ---------------------------------------------------------------- step 6
-    std::vector<int> FindProminentPeaks(const std::vector<double>& x, double minProminence)
-    {
-        // local maxima as scipy.signal._peak_finding_utils._local_maxima_1d
-        std::vector<int> peaks;
-        const int n = static_cast<int>(x.size());
-        int i = 1;
-        const int iMax = n - 1;
-        while (i < iMax)
-        {
-            if (x[i - 1] < x[i])
-            {
-                int ahead = i + 1;
-                while (ahead < iMax && x[ahead] == x[i])
-                {
-                    ++ahead;
-                }
-                if (x[ahead] < x[i])
-                {
-                    peaks.push_back((i + ahead - 1) / 2); // middle of a plateau
-                    i = ahead;
-                }
-            }
-            ++i;
-        }
-        // prominences as scipy.signal.peak_prominences (wlen = None)
-        std::vector<int> out;
-        for (const int pk : peaks)
-        {
-            double leftMin = x[pk];
-            for (int j = pk; j >= 0 && x[j] <= x[pk]; --j)
-            {
-                leftMin = std::min(leftMin, x[j]);
-            }
-            double rightMin = x[pk];
-            for (int j = pk; j < n && x[j] <= x[pk]; ++j)
-            {
-                rightMin = std::min(rightMin, x[j]);
-            }
-            if (x[pk] - std::max(leftMin, rightMin) >= minProminence)
-            {
-                out.push_back(pk);
-            }
-        }
-        return out;
-    }
-
-    // ---------------------------------------------------------------- step 7
-    std::vector<std::pair<double, int>> ZeroCrossings(const std::vector<double>& t,
-                                                      const std::vector<double>& s,
-                                                      const std::vector<int>& extrema)
-    {
-        std::vector<std::pair<double, int>> out;
-        for (std::size_t k = 0; k + 1 < extrema.size(); ++k)
-        {
-            for (int i = extrema[k]; i < extrema[k + 1]; ++i)
-            {
-                if (s[i] * s[i + 1] < 0.)
-                {
-                    out.emplace_back(Interpolate(t, s, i, 0.), i);
-                    break; // only the first crossing between two extrema
-                }
-            }
-        }
-        return out;
-    }
-
-    // ---------------------------------------------------------------- step 8
-    bool FindEndPoint(const std::vector<double>& t,
-                      const std::vector<double>& s,
-                      int peak,
-                      double t10,
-                      const Params& p,
-                      EndKind& kind,
-                      double& tEnd,
-                      int& iEnd,
-                      int& nZeroCrossings)
-    {
-        kind = EndKind::kNone;
-        nZeroCrossings = 0;
-        const double prom = p.promFrac * s[peak];
-        std::vector<double> tail(s.begin() + peak, s.end());
-        std::vector<double> negTail(tail.size());
-        std::transform(tail.begin(), tail.end(), negTail.begin(), [](double x) { return -x; });
-
-        std::vector<int> maxima = FindProminentPeaks(tail, prom);
-        std::vector<int> minima = FindProminentPeaks(negTail, prom);
-        std::set<int> ext{ peak };
-        for (int& i : maxima)
-        {
-            i += peak;
-            ext.insert(i);
-        }
-        for (int& i : minima)
-        {
-            i += peak;
-            ext.insert(i);
-        }
-        const std::vector<int> extrema(ext.begin(), ext.end());
-        const auto zcs = ZeroCrossings(t, s, extrema);
-        nZeroCrossings = static_cast<int>(zcs.size());
-
-        const double tp = t[peak];
-        const bool zc1Ok = !zcs.empty() && tp <= zcs[0].first && zcs[0].first <= tp + p.zc1Factor * (tp - t10);
-        if (zc1Ok && zcs.size() >= 2)
-        {
-            kind = EndKind::kZC2;
-            tEnd = zcs[1].first;
-            iEnd = zcs[1].second;
-            return true;
-        }
-        std::vector<int> later;
-        for (const int i : minima)
-        {
-            if (t[i] > tp)
-            {
-                later.push_back(i);
-            }
-        }
-        if (later.size() >= 2)
-        {
-            kind = EndKind::kSecondMinimum;
-            tEnd = t[later[1]];
-            iEnd = later[1];
-            return true;
-        }
-        return false;
-    }
-
-    // ---------------------------------------------------------------- step 9
     std::pair<double, double> Integrate(const std::vector<double>& t,
                                         const std::vector<double>& s,
                                         int rise,
@@ -430,12 +433,12 @@ namespace R3BActafChargeZC2
     {
         std::vector<double> x(t.begin() + rise, t.begin() + iEnd + 1);
         std::vector<double> y(s.begin() + rise, s.begin() + iEnd + 1);
-        if (kind == EndKind::kZC2)
-        {
-            x.push_back(tEnd);
-            y.push_back(0.);
-        }
-        else if (kind == EndKind::kFixedLength)
+        // if (kind == EndKind::kZC2) // (ZC2)
+        // {
+        //     x.push_back(tEnd);
+        //     y.push_back(0.);
+        // }
+        if (kind == EndKind::kFixedLength)
         {
             x.push_back(tEnd);
             y.push_back(s[iEnd] + (s[iEnd + 1] - s[iEnd]) * (tEnd - t[iEnd]) / (t[iEnd + 1] - t[iEnd]));
@@ -460,14 +463,18 @@ namespace R3BActafChargeZC2
         const int n = static_cast<int>(v.size());
         const bool sgOk = p.sgWindow <= 1 || (p.sgWindow % 2 == 1 && p.sgOrder >= 0 && p.sgOrder < p.sgWindow);
         if (static_cast<int>(t.size()) != n || n < 3 || p.nPre < 1 || p.nPre > n || !sgOk ||
-            (p.sgWindow > 1 && n < p.sgWindow))
+            (p.sgWindow > 1 && n < p.sgWindow) || !(p.fixedLength > 0.) || std::abs(p.polarity) != 1.)
         {
             r.error = 1;
             return r;
         }
 
-        r.coarseBaseline = MeanOfFirst(v, p.nPre);
         std::vector<double> v0(v);
+        for (double& x : v0)
+        {
+            x *= p.polarity;
+        }
+        r.coarseBaseline = MeanOfFirst(v0, p.nPre); // of the trace after the polarity
         for (double& x : v0)
         {
             x -= r.coarseBaseline;
@@ -495,24 +502,22 @@ namespace R3BActafChargeZC2
             r.error = 3;
             return r;
         }
-        if (p.fixedLength > 0.) // current definition for single FADC events, see "History" in the header
+        // end point: fixed length from t10
+        r.tEnd = r.t10 + p.fixedLength;
+        // last sample before tEnd; the piece up to tEnd is interpolated
+        r.iEnd = static_cast<int>(std::lower_bound(t.begin(), t.end(), r.tEnd) - t.begin()) - 1;
+        if (r.iEnd + 1 >= n || r.iEnd < r.rise)
         {
-            r.tEnd = r.t10 + p.fixedLength;
-            // last sample before tEnd; the piece up to tEnd is interpolated
-            r.iEnd = static_cast<int>(std::lower_bound(t.begin(), t.end(), r.tEnd) - t.begin()) - 1;
-            if (r.iEnd + 1 >= n || r.iEnd < r.rise)
-            {
-                r.error = 5;
-                return r;
-            }
-            r.kind = EndKind::kFixedLength;
-        }
-        // original definition: ZC2, or the 2nd prominent minimum (bench data, averaged traces)
-        else if (!FindEndPoint(t, s, r.peak, r.t10, p, r.kind, r.tEnd, r.iEnd, r.nZeroCrossings))
-        {
-            r.error = 4;
+            r.error = 5;
             return r;
         }
+        r.kind = EndKind::kFixedLength;
+        // original end point: ZC2, or the 2nd prominent minimum (bench data, averaged traces)
+        // if (!FindEndPoint(t, s, r.peak, r.t10, p, r.kind, r.tEnd, r.iEnd, r.nZeroCrossings))
+        // {
+        //     r.error = 4;
+        //     return r;
+        // }
         const auto q = Integrate(t, s, r.rise, r.kind, r.tEnd, r.iEnd, p);
         r.charge = q.first;
         r.chargeSigned = q.second;
